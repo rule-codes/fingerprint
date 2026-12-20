@@ -1,5 +1,17 @@
 # fingerprint
 
+Use this package when you need the canonical bytes of a Swift value, so that equal values give equal bytes.
+
+Class: atom.
+
+Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €1,000 a year.
+
+## Install
+
+- `.package(url: "https://github.com/rule-codes/fingerprint", branch: "main")`
+- `.product(name: "Fingerprint", package: "fingerprint")`
+- `.product(name: "Fingerprint Test Support", package: "fingerprint")`
+
 ## Products
 
 - `Fingerprint` (library)
@@ -12,6 +24,19 @@
 - tvOS 27
 - watchOS 27
 - visionOS 27
+
+## Interface
+
+### Fingerprint
+
+- `Fingerprint` (enum)
+- `Fingerprint.Canonical` (protocol)
+- `Fingerprint.Writer` (class)
+- `Fingerprint.Written` (protocol)
+
+### Fingerprint_Test_Support
+
+- `Fingerprint.Laws` (enum)
 
 ## Laws
 
