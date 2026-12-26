@@ -1,4 +1,4 @@
-@frozen public enum Fingerprint {}
+public enum Fingerprint {}
 
 #if !hasFeature(Embedded)
     extension Fingerprint {

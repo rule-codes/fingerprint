@@ -2,7 +2,7 @@ public import Fingerprint
 
 extension Fingerprint {
 
-    @frozen public enum Laws {}
+    public enum Laws {}
 }
 
 #if !hasFeature(Embedded)
