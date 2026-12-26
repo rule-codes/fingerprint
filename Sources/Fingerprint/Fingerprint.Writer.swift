@@ -73,21 +73,29 @@
             return _openExistential(value, do: opened)
         }
 
+        func write<Value>(_ value: Value, as type: Any.Type) -> Bool {
+            func opened<Held>(_: Held.Type) -> Bool {
+                (value as? Held).map { write($0) } == true
+            }
+            return _openExistential(type, do: opened)
+        }
+
         func plan<Value>(for value: Value) -> Plan {
             let identifier = ObjectIdentifier(Value.self)
             if let known = plans[identifier] { return known.plan }
             let plan: Plan
-            if Self.isBitwise(Value.self) {
+            let speaks = !Self.isScalar(Value.self) && Self.speaks(Value.self)
+            if speaks, Value.self is any Fingerprint.Written.Type {
+                plan = .written
+            } else if speaks {
+                plan = .canonical
+            } else if Self.isBitwise(Value.self) {
                 plan = plain(value) ? .memory : .reflected
             } else if Value.self == String.self || Value.self == Substring.self || Value.self == Character.self {
                 plan = .text
             } else if Mirror(reflecting: value).subjectType != Value.self {
                 plan = .reflected
-            } else if value is any Fingerprint.Written {
-                plan = .written
-            } else if value is any Fingerprint.Canonical {
-                plan = .canonical
-            } else if value is any Fingerprint.Contiguous {
+            } else if Value.self is any Fingerprint.Contiguous.Type {
                 plan = .run
             } else if value is any CustomReflectable, !Self.name(of: Value.self).hasPrefix("Swift.") {
                 plan = .refused
@@ -134,7 +142,9 @@
         func plain<Value>(_ value: Value) -> Bool {
             guard Self.isBitwise(Value.self) else { return false }
             if let known = plans[ObjectIdentifier(Value.self)] { return known.plan == .memory }
-            if MemoryLayout<Value>.size <= 1 { return true }
+            if Self.isScalar(Value.self) { return true }
+            if Self.speaks(Value.self) { return false }
+            if MemoryLayout<Value>.size <= 1 { return Self.isBare(value) }
             if Value.self is any BinaryInteger.Type || Value.self is any BinaryFloatingPoint.Type || Value.self == Bool.self {
                 return true
             }
@@ -273,6 +283,10 @@
         func reflect<Value>(_ value: Value) -> Bool {
             let mirror = Mirror(reflecting: value)
             let subject = mirror.subjectType
+            if subject != Value.self {
+                let held = Swift.type(of: value as Any)
+                if Self.speaks(held) { return write(value, as: held) }
+            }
             if subject != Value.self, mirror.children.isEmpty, mirror.displayStyle != .collection {
                 return false
             }
@@ -367,10 +381,48 @@
 
         static func name(of type: Any.Type) -> String { _typeName(type, qualified: true) }
 
-        static func isLeaf<Value>(_ type: Value.Type) -> Bool {
+        static let silent = Memo()
+
+        static let bare = Memo()
+
+        static func isScalar<Value>(_ type: Value.Type) -> Bool {
+            Value.self == Int.self || Value.self == UInt.self || Value.self == Bool.self || Value.self == UInt8.self
+                || Value.self == Int8.self || Value.self == Int16.self || Value.self == UInt16.self || Value.self == Int32.self
+                || Value.self == UInt32.self || Value.self == Int64.self || Value.self == UInt64.self || Value.self == Double.self
+                || Value.self == Float.self
+        }
+
+        static func speaks(_ type: Any.Type) -> Bool {
+            if silent.contains(type) { return false }
+            if type is any Fingerprint.Written.Type || type is any Fingerprint.Canonical.Type { return true }
+            silent.insert(type)
+            return false
+        }
+
+        static func isBare<Value>(_ value: Value) -> Bool {
+            if bare.contains(Value.self) { return true }
+            let wrapping = Value.self as? any Wrapping.Type
+            if var inner = wrapping {
+                while let next = inner.wrapped as? any Wrapping.Type { inner = next }
+                if speaks(inner.wrapped) { return false }
+            }
+            var children = 0
+            for child in Mirror(reflecting: value).children {
+                func opened<Field>(_ field: Field) -> Bool { isScalar(Field.self) || !speaks(Field.self) && isBare(field) }
+                guard _openExistential(child.value, do: opened) else { return false }
+                children &+= 1
+            }
+            if wrapping == nil || children > 0 { bare.insert(Value.self) }
+            return true
+        }
+
+        static func isLeaf<Value>(_ value: Value) -> Bool {
             guard isBitwise(Value.self) else { return false }
-            return MemoryLayout<Value>.size <= 1 || Value.self is any BinaryInteger.Type || Value.self is any BinaryFloatingPoint.Type
-                || Value.self == Bool.self
+            if isScalar(Value.self) { return true }
+            if MemoryLayout<Value>.size <= 1, bare.contains(Value.self) { return true }
+            guard !speaks(Value.self) else { return false }
+            if Value.self is any BinaryInteger.Type || Value.self is any BinaryFloatingPoint.Type { return true }
+            return MemoryLayout<Value>.size <= 1 && isBare(value)
         }
 
         static func leaf<Value>(_ value: Value, _ write: (UInt8) -> Void) {

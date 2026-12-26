@@ -8,24 +8,24 @@
   },
   {
     "place": "Sources/Fingerprint/Fingerprint.Writer.swift isBitwise unseen",
-    "digest": "3c96b31d27e70090-cd143229875dfb19",
+    "digest": "3c96b31d27e70090-22b780dc1f03c49d",
     "claim": "safe",
     "reason": "_isPOD asks the metadata of a type that exists and answers true or false for every type. It takes no value that could be out of range.",
-    "writer": 9275
+    "writer": 9579
   },
   {
     "place": "Sources/Fingerprint/Fingerprint.Writer.swift name unseen",
-    "digest": "76052f1f7d370a66-46da5272662b65bf",
+    "digest": "76052f1f7d370a66-07c45cbf04f03a9d",
     "claim": "safe",
     "reason": "_typeName gives the name of a type that exists, as String(reflecting:) does, for every type. It takes no value that could be out of range.",
-    "writer": 9275
+    "writer": 9579
   },
   {
     "place": "Sources/Fingerprint/Fingerprint.swift bytes index",
-    "digest": "5397559f0fafce2d",
+    "digest": "5d24bbfaf3ee3ffc",
     "claim": "safe",
     "reason": "The line above tests count <= buffer.count. count is not negative: it starts at 0 and grows by one for each byte that leaf writes, and a value's name and memory are far fewer than 2^63 bytes.",
-    "writer": 9275
+    "writer": 9579
   },
   {
     "place": "Sources/Fingerprint/Fingerprint.Writer.Block.swift Fingerprint.Writer.Block.== condition",
@@ -56,10 +56,59 @@
     "writer": 9275
   },
   {
-    "place": "Sources/Fingerprint/Fingerprint.Writer.swift Fingerprint.Writer.isLeaf result",
-    "digest": "2a203964da7d93c0",
+    "place": "Sources/Fingerprint/Fingerprint.Writer.Memo.swift Fingerprint.Writer.Memo.slot result",
+    "digest": "8c4dfd55a7a8da91",
     "claim": "unnoticeable",
-    "reason": "isLeaf only chooses the short way for a number. With false the writer writes the same bytes itself; the test 'Numbers, truth values and one-byte values give the bytes a writer gives' holds the two ways equal.",
-    "writer": 9275
+    "reason": "A slot holds one whole type and contains compares it whole. With one slot for all types more types are asked again; no answer changes, only the speed.",
+    "writer": 9579
+  },
+  {
+    "place": "Sources/Fingerprint/Fingerprint.Writer.Memo.swift Fingerprint.Writer.Memo.insert call",
+    "digest": "2a32db5e82bd391a",
+    "claim": "unnoticeable",
+    "reason": "Without the store the table stays empty and every type is asked again. The answers are the same; only the speed changes.",
+    "writer": 9579
+  },
+  {
+    "place": "Sources/Fingerprint/Fingerprint.Writer.swift Fingerprint.Writer.speaks call",
+    "digest": "46389ec94c3337eb",
+    "claim": "unnoticeable",
+    "reason": "Without the insert the conformances of a type are asked at every call. The answer is the same; only the speed changes.",
+    "writer": 9579
+  },
+  {
+    "place": "Sources/Fingerprint/Fingerprint.Writer.swift Fingerprint.Writer.isLeaf condition",
+    "digest": "5ad221de5b8e8b5c",
+    "claim": "unnoticeable",
+    "reason": "The line only returns early for a type the table `bare` holds, which has at most one byte and nothing that says itself. The lines below give the same answer without it.",
+    "writer": 9579
+  },
+  {
+    "place": "Sources/Fingerprint/Fingerprint.Writer.swift Fingerprint.Writer.isLeaf result",
+    "digest": "09b1b47c0d6c6135",
+    "claim": "unnoticeable",
+    "reason": "isLeaf only chooses the short way. With false the writer asks plain, which uses the same isBare and writes the same bytes; only the speed changes.",
+    "writer": 9579
+  },
+  {
+    "place": "Sources/Fingerprint/Fingerprint.Writer.Memo.swift contains index",
+    "digest": "d83b83efd17951e8-ed3c897fd33527af",
+    "claim": "safe",
+    "reason": "slot(_:) ends in & 63, so it is 0 to 63, and slots is an InlineArray of 64.",
+    "writer": 9579
+  },
+  {
+    "place": "Sources/Fingerprint/Fingerprint.Writer.Memo.swift insert index",
+    "digest": "e06ce5e10497fd83-ed3c897fd33527af",
+    "claim": "safe",
+    "reason": "slot(_:) ends in & 63, so it is 0 to 63, and slots is an InlineArray of 64.",
+    "writer": 9579
+  },
+  {
+    "place": "Sources/Fingerprint/Fingerprint.Writer.swift Fingerprint.Writer.isBare result",
+    "digest": "52dbc36ab43d0b67",
+    "claim": "unnoticeable",
+    "reason": "The line above has stored the answer in `bare`, or the value is an empty optional. After a false here isLeaf falls to the writer, whose plain reads the stored answer and writes the same bytes; an empty optional is asked for in the test 'a one-byte value that holds nothing that says itself is written as its memory'.",
+    "writer": 9579
   }
 ]
