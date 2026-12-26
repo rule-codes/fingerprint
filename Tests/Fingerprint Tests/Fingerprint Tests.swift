@@ -371,7 +371,7 @@ extension `Fingerprint Tests`.Test.Unit {
         #expect(after.write(marks))
         #expect(alone.blocks.count == 1)
         #expect(after.blocks.count == 2)
-        #expect(after.blocks.last == alone.blocks.last)
+        #expect(alone.blocks.keys.allSatisfy { after.blocks[$0] == 1 })
     }
 
     @Test

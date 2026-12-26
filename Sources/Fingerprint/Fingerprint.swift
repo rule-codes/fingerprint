@@ -5,7 +5,7 @@ public enum Fingerprint {}
         public static func bytes<Subject>(of subject: Subject) -> [UInt8]? {
             if Writer.isLeaf(Subject.self) {
                 var bytes: [UInt8] = []
-                bytes.reserveCapacity(Writer.leafCount(Subject.self))
+                bytes.reserveCapacity(64)
                 Writer.leaf(subject) { bytes.append($0) }
                 return bytes
             }
@@ -15,15 +15,17 @@ public enum Fingerprint {}
         }
 
         public static func bytes<Subject>(of subject: Subject, into sink: (borrowing Swift.RawSpan) -> Void) -> Bool {
-            if Writer.isLeaf(Subject.self), case let count = Writer.leafCount(Subject.self), count <= 64 {
+            if Writer.isLeaf(Subject.self) {
                 var buffer = InlineArray<64, UInt8>(repeating: 0)
-                var index = 0
+                var count = 0
                 Writer.leaf(subject) { byte in
-                    buffer[index] = byte
-                    index += 1
+                    if count >= 0, count < buffer.count { buffer[count] = byte }
+                    count &+= 1
                 }
-                sink(buffer.span.extracting(0..<count).bytes)
-                return true
+                if count <= buffer.count {
+                    sink(buffer.span.extracting(first: count).bytes)
+                    return true
+                }
             }
             return withoutActuallyEscaping(sink) { sink in
                 let structure = Writer(sink: sink)

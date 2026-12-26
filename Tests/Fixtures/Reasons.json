@@ -1,0 +1,65 @@
+[
+  {
+    "place": "Sources/Fingerprint/Fingerprint.Writer.Block.swift word unseen",
+    "digest": "6ff742e471a41429-0d3e9d31e5a4701c",
+    "claim": "safe",
+    "reason": "word(_:at:) is not public and has one caller, ==, on line 14: it reads 8 bytes only while offset + 8 is at most the count of both buffers, and offset starts at 0 and grows by 8.",
+    "writer": 9275
+  },
+  {
+    "place": "Sources/Fingerprint/Fingerprint.Writer.swift isBitwise unseen",
+    "digest": "3c96b31d27e70090-cd143229875dfb19",
+    "claim": "safe",
+    "reason": "_isPOD asks the metadata of a type that exists and answers true or false for every type. It takes no value that could be out of range.",
+    "writer": 9275
+  },
+  {
+    "place": "Sources/Fingerprint/Fingerprint.Writer.swift name unseen",
+    "digest": "76052f1f7d370a66-46da5272662b65bf",
+    "claim": "safe",
+    "reason": "_typeName gives the name of a type that exists, as String(reflecting:) does, for every type. It takes no value that could be out of range.",
+    "writer": 9275
+  },
+  {
+    "place": "Sources/Fingerprint/Fingerprint.swift bytes index",
+    "digest": "5397559f0fafce2d",
+    "claim": "safe",
+    "reason": "The line above tests count <= buffer.count. count is not negative: it starts at 0 and grows by one for each byte that leaf writes, and a value's name and memory are far fewer than 2^63 bytes.",
+    "writer": 9275
+  },
+  {
+    "place": "Sources/Fingerprint/Fingerprint.Writer.Block.swift Fingerprint.Writer.Block.== condition",
+    "digest": "cbdd8cf9c77ebe74",
+    "claim": "unnoticeable",
+    "reason": "Without the loop over 8 bytes at a time, the loop below compares every byte, so == gives the same answer and only takes longer.",
+    "writer": 9275
+  },
+  {
+    "place": "Sources/Fingerprint/Fingerprint.Writer.Block.swift Fingerprint.Writer.Block.hash condition",
+    "digest": "ded6bb6664ee6dec",
+    "claim": "unnoticeable",
+    "reason": "index is never negative, so the changed loop never runs. The hash then holds only the count and the last byte: equal blocks still hash alike, and == tells the others apart. Only the speed changes.",
+    "writer": 9275
+  },
+  {
+    "place": "Sources/Fingerprint/Fingerprint.Writer.swift Fingerprint.Writer.run condition",
+    "digest": "14f59f43caeb59bb",
+    "claim": "unnoticeable",
+    "reason": "This line is compiled only where there is an Objective-C runtime (#if _runtime(_ObjC)), so on Linux the change changes nothing.",
+    "writer": 9275
+  },
+  {
+    "place": "Sources/Fingerprint/Fingerprint.Writer.swift Fingerprint.Writer.run result",
+    "digest": "4e4211d7ddf6d446",
+    "claim": "unnoticeable",
+    "reason": "A nil run only leaves out the shortcut by address. The array is then written again and found by its contents in blocks, which writes the same bytes.",
+    "writer": 9275
+  },
+  {
+    "place": "Sources/Fingerprint/Fingerprint.Writer.swift Fingerprint.Writer.isLeaf result",
+    "digest": "2a203964da7d93c0",
+    "claim": "unnoticeable",
+    "reason": "isLeaf only chooses the short way for a number. With false the writer writes the same bytes itself; the test 'Numbers, truth values and one-byte values give the bytes a writer gives' holds the two ways equal.",
+    "writer": 9275
+  }
+]

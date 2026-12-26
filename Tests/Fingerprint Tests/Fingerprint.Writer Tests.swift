@@ -22,6 +22,137 @@ import Testing
                 c230, c231, c232, c233, c234, c235, c236, c237, c238, c239, c240, c241, c242, c243, c244, c245, c246, c247, c248, c249, c250, c251, c252, c253, c254, c255, c256
         }
 
+        enum Labelled: CustomStringConvertible {
+            case first(UInt64)
+            case second
+            var description: String { "same" }
+        }
+
+        final class Nothing {}
+
+        final class Holder {
+            var action: () -> Void = {}
+        }
+
+        struct Loose: CustomReflectable {
+            var name = "n"
+            var customMirror: Mirror { Mirror(1, unlabeledChildren: [5], displayStyle: .enum) }
+        }
+
+        struct Posing: CustomReflectable {
+            var first: UInt64 = 1
+            var customMirror: Mirror { Mirror(1, unlabeledChildren: [5], displayStyle: .struct) }
+        }
+
+        struct Vacant: CustomReflectable {
+            var name = "n"
+            var customMirror: Mirror { Mirror(1, children: []) }
+        }
+
+        struct Key: Hashable {
+            let id: Int
+            let action: () -> Void = {}
+            static func == (first: Self, second: Self) -> Bool { first.id == second.id }
+            func hash(into hasher: inout Hasher) { hasher.combine(id) }
+        }
+
+        struct Sharing: Fingerprint.Written {
+            var array: [Int]
+            func write(into writer: Fingerprint.Writer) -> Bool {
+                writer.shared(array) { $0.write({}) }
+            }
+        }
+
+        struct Long: Fingerprint.Written {
+            var name = "n"
+            var count: Int
+            func write(into writer: Fingerprint.Writer) -> Bool {
+                for index in 0..<count {
+                    writer.float(Double(index))
+                    guard writer.write(index) else { return false }
+                }
+                return true
+            }
+        }
+
+        final class Owner {
+            var items: [Owner] = []
+            var deeper: Below?
+        }
+
+        final class Below {
+            var items: [Owner]
+            init(_ items: [Owner]) { self.items = items }
+        }
+
+        static func pieces(of value: some Any) -> [[UInt8]] {
+            var pieces: [[UInt8]] = []
+            _ = Fingerprint.bytes(of: value) { piece in piece.withUnsafeBytes { unsafe pieces.append(Array($0)) } }
+            return pieces
+        }
+
+        @Test
+        func `a value whose state cannot be read whole gives nil, however deep it lies`() {
+            #expect(Fingerprint.bytes(of: Labelled.second) == nil)
+            #expect(Fingerprint.bytes(of: Nothing()) == nil)
+            #expect(Fingerprint.bytes(of: Holder()) == nil)
+            #expect(Fingerprint.bytes(of: Loose()) == nil)
+            #expect(Fingerprint.bytes(of: Vacant()) == nil)
+            #expect(Fingerprint.bytes(of: [Key(id: 1)] as Set) == nil)
+            #expect(Fingerprint.bytes(of: [{}]) == nil)
+            #expect(Fingerprint.bytes(of: Array(repeating: {}, count: 64)) == nil)
+            #expect(Fingerprint.bytes(of: Sharing(array: [1])) == nil)
+            #expect(Fingerprint.bytes(of: Sharing(array: Array(0..<64))) == nil)
+        }
+
+        @Test
+        func `two large arrays that differ in one byte near the end differ`() {
+            let first = [UInt8](repeating: 0, count: 310)
+            for position in first.indices {
+                var second = first
+                second[position] = 1
+                #expect(Fingerprint.bytes(of: [first, second]) != Fingerprint.bytes(of: [first, first]))
+            }
+        }
+
+        @Test
+        func `an integer that keeps its digits in a reference is not written as memory`() {
+            #expect(Fingerprint.bytes(of: Boxed(5)) != nil)
+            #expect(Fingerprint.bytes(of: Boxed(5)) == Fingerprint.bytes(of: Boxed(5)))
+            #expect(Fingerprint.bytes(of: Boxed(5)) != Fingerprint.bytes(of: Boxed(6)))
+        }
+
+        @Test
+        func `memory that a mirror describes as another type is not written as memory`() {
+            #expect(Fingerprint.bytes(of: Posing(first: 1)) == Fingerprint.bytes(of: Posing(first: 2)))
+        }
+
+        @Test
+        func `bytes are handed on in one piece until they are many`() {
+            #expect(Self.pieces(of: Long(count: 10)).count == 1)
+            let many = Self.pieces(of: Long(count: 10_000))
+            #expect(many.count > 1)
+            #expect(many.dropLast().allSatisfy { $0.count >= 1 << 16 })
+            #expect(Array(many.joined()) == Fingerprint.bytes(of: Long(count: 10_000)))
+        }
+
+        @Test
+        func `an array that closes a cycle is written anew at another depth, shared or copied`() {
+            func bytes(copied: Bool) -> [UInt8]? {
+                let owner = Owner()
+                let items = Array(repeating: owner, count: 64)
+                owner.items = items
+                owner.deeper = Below(copied ? items.map { $0 } : items)
+                defer {
+                    owner.items = []
+                    owner.deeper = nil
+                }
+                return Fingerprint.bytes(of: owner)
+            }
+            #expect(bytes(copied: false) != nil)
+            #expect(bytes(copied: false) == bytes(copied: true))
+        }
+
         @Test
         func `a contiguous array and a slice are written as the array of their elements`() {
             let array = [1, 2, 3]

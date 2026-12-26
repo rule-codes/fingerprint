@@ -6,8 +6,7 @@
             var types: [ObjectIdentifier: Int] = [:]
             var plans: [ObjectIdentifier: Known]
             var runs: [Run: Int] = [:]
-            var blocks: [[UInt8]] = []
-            var contents: [Int: [Int]] = [:]
+            var blocks: [Block: Int] = [:]
             var kept: [Any] = []
             var objects: [ObjectIdentifier]
             var lowest: Int = .max
@@ -38,7 +37,7 @@
         }
 
         func number(_ value: Int) {
-            number(UInt64(value))
+            number(UInt64(truncatingIfNeeded: value))
         }
 
         func kind(_ kind: Kind) {
@@ -59,7 +58,7 @@
             } else {
                 types[identifier] = types.count
                 bytes.append(1)
-                text(_typeName(type, qualified: true))
+                text(Self.name(of: type))
             }
         }
 
@@ -78,7 +77,7 @@
             let identifier = ObjectIdentifier(Value.self)
             if let known = plans[identifier] { return known.plan }
             let plan: Plan
-            if _isPOD(Value.self) {
+            if Self.isBitwise(Value.self) {
                 plan = plain(value) ? .memory : .reflected
             } else if Value.self == String.self || Value.self == Substring.self || Value.self == Character.self {
                 plan = .text
@@ -90,7 +89,7 @@
                 plan = .canonical
             } else if value is any Fingerprint.Contiguous {
                 plan = .run
-            } else if value is any CustomReflectable, !_typeName(Value.self, qualified: true).hasPrefix("Swift.") {
+            } else if value is any CustomReflectable, !Self.name(of: Value.self).hasPrefix("Swift.") {
                 plan = .refused
             } else {
                 plan = .reflected
@@ -133,7 +132,7 @@
         }
 
         func plain<Value>(_ value: Value) -> Bool {
-            guard _isPOD(Value.self) else { return false }
+            guard Self.isBitwise(Value.self) else { return false }
             if let known = plans[ObjectIdentifier(Value.self)] { return known.plan == .memory }
             if MemoryLayout<Value>.size <= 1 { return true }
             if Value.self is any BinaryInteger.Type || Value.self is any BinaryFloatingPoint.Type || Value.self == Bool.self {
@@ -146,7 +145,7 @@
                 var size = 0
                 for child in mirror.children {
                     func opened<Field>(_ field: Field) -> Bool {
-                        size += MemoryLayout<Field>.size
+                        size &+= MemoryLayout<Field>.size
                         return plain(field)
                     }
                     guard _openExistential(child.value, do: opened) else { return false }
@@ -174,8 +173,7 @@
 
             case .run:
                 type(of: value)
-                guard let run = value as? any Fingerprint.Contiguous else { return false }
-                return run.write(into: self)
+                return (value as? any Fingerprint.Contiguous)?.write(into: self) == true
 
             case .refused:
                 return false
@@ -184,15 +182,13 @@
                 return reflect(value)
 
             case .written:
-                guard let written = value as? any Fingerprint.Written else { return false }
                 type(of: value)
                 kind(.written)
-                return written.write(into: self)
+                return (value as? any Fingerprint.Written)?.write(into: self) == true
 
             case .canonical:
-                guard let canonical = value as? any Fingerprint.Canonical else { return false }
                 type(of: value)
-                return write(any: canonical.canonical)
+                return (value as? any Fingerprint.Canonical).map { write(any: $0.canonical) } == true
             }
         }
 
@@ -222,7 +218,7 @@
         }
 
         static func small<Element>(_ count: Int, of element: Element.Type) -> Bool {
-            count * MemoryLayout<Element>.stride < 256
+            count &* MemoryLayout<Element>.stride < 256
         }
 
         static func run<Element>(address: UnsafePointer<Element>?, count: Int, of element: Element.Type, as type: Any.Type, own: Bool) -> Run? {
@@ -249,24 +245,22 @@
             let part = apart()
             guard contents(part) else { return false }
             lowest = min(lowest, part.lowest)
-            let block = part.bytes
-            let print = Self.print(of: block)
+            let block = Block(bytes: part.bytes)
             let index: Int
-            if let earlier = self.contents[print]?.first(where: { Self.same(blocks[$0], block) }) {
+            if let earlier = blocks[block] {
                 index = earlier
                 kind(.again)
                 number(index)
             } else {
                 index = blocks.count
-                blocks.append(block)
-                self.contents[print, default: []].append(index)
+                blocks[block] = index
                 kind(.block)
-                number(block.count)
+                number(block.bytes.count)
                 if let sink {
                     flush()
-                    sink(block.span.bytes)
+                    sink(block.bytes.span.bytes)
                 } else {
-                    bytes.append(contentsOf: block)
+                    bytes.append(contentsOf: block.bytes)
                 }
             }
             if let run, part.lowest >= objects.count {
@@ -274,39 +268,6 @@
                 kept.append(array)
             }
             return true
-        }
-
-        static func same(_ first: [UInt8], _ second: [UInt8]) -> Bool {
-            guard first.count == second.count else { return false }
-            return first.withUnsafeBytes { first in
-                second.withUnsafeBytes { second in
-                    var offset = 0
-                    while offset + 8 <= first.count {
-                        let left = unsafe first.loadUnaligned(fromByteOffset: offset, as: UInt64.self)
-                        let right = unsafe second.loadUnaligned(fromByteOffset: offset, as: UInt64.self)
-                        guard left == right else { return false }
-                        offset += 8
-                    }
-                    while offset < first.count {
-                        guard unsafe first[offset] == second[offset] else { return false }
-                        offset += 1
-                    }
-                    return true
-                }
-            }
-        }
-
-        static func print(of block: [UInt8]) -> Int {
-            var hasher = Hasher()
-            hasher.combine(block.count)
-            let step = Swift.max(1, block.count / 64)
-            var index = 0
-            while index < block.count {
-                hasher.combine(block[index])
-                index += step
-            }
-            hasher.combine(block.last)
-            return hasher.finalize()
         }
 
         func reflect<Value>(_ value: Value) -> Bool {
@@ -329,12 +290,6 @@
             case .enum:
                 kind(.choice)
                 guard let child = mirror.children.first else {
-                    guard subject == Value.self else { return false }
-                    if MemoryLayout<Value>.size <= 1 {
-                        number(0)
-                        memory(value)
-                        return true
-                    }
                     if let raw = value as? any RawRepresentable {
                         number(1)
                         return raw.written(by: self)
@@ -384,7 +339,7 @@
                 }
                 guard !children.isEmpty else { return false }
                 objects.append(identifier)
-                defer { objects.removeLast() }
+                defer { _ = objects.popLast() }
                 kind(.object)
                 number(children.count)
                 for child in children {
@@ -408,26 +363,26 @@
 #endif
 #if !hasFeature(Embedded)
     extension Fingerprint.Writer {
+        static func isBitwise<Value>(_ type: Value.Type) -> Bool { _isPOD(type) }
+
+        static func name(of type: Any.Type) -> String { _typeName(type, qualified: true) }
+
         static func isLeaf<Value>(_ type: Value.Type) -> Bool {
-            guard _isPOD(Value.self) else { return false }
+            guard isBitwise(Value.self) else { return false }
             return MemoryLayout<Value>.size <= 1 || Value.self is any BinaryInteger.Type || Value.self is any BinaryFloatingPoint.Type
                 || Value.self == Bool.self
         }
 
-        static func leafCount<Value>(_ type: Value.Type) -> Int {
-            1 + 8 + _typeName(Value.self, qualified: true).utf8.count + 1 + 8 + MemoryLayout<Value>.size
-        }
-
         static func leaf<Value>(_ value: Value, _ write: (UInt8) -> Void) {
             func number(_ number: Int) {
-                var rest = UInt64(number)
+                var rest = UInt64(truncatingIfNeeded: number)
                 for _ in 0..<8 {
                     write(UInt8(truncatingIfNeeded: rest))
                     rest >>= 8
                 }
             }
             write(1)
-            let name = _typeName(Value.self, qualified: true)
+            let name = name(of: Value.self)
             number(name.utf8.count)
             for byte in name.utf8 { write(byte) }
             write(Kind.memory.byte)
