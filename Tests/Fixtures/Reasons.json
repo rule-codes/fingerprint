@@ -42,13 +42,6 @@
     "writer": 9275
   },
   {
-    "place": "Sources/Fingerprint/Fingerprint.Writer.swift Fingerprint.Writer.run condition",
-    "digest": "14f59f43caeb59bb",
-    "claim": "unnoticeable",
-    "reason": "This line is compiled only where there is an Objective-C runtime (#if _runtime(_ObjC)), so on Linux the change changes nothing.",
-    "writer": 9275
-  },
-  {
     "place": "Sources/Fingerprint/Fingerprint.Writer.swift Fingerprint.Writer.run result",
     "digest": "4e4211d7ddf6d446",
     "claim": "unnoticeable",
