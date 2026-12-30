@@ -1,31 +1,24 @@
 [
   {
     "place": "Sources/Fingerprint/Fingerprint.Writer.Block.swift word unseen",
-    "digest": "6ff742e471a41429-0d3e9d31e5a4701c",
+    "digest": "0dcb18240b850a75-e6032969201c6506",
     "claim": "safe",
-    "reason": "word(_:at:) is not public and has one caller, ==, on line 14: it reads 8 bytes only while offset + 8 is at most the count of both buffers, and offset starts at 0 and grows by 8.",
-    "writer": 9275
+    "reason": "word(_:at:) is not public and its only caller is ==. It reads 8 bytes of each buffer only while offset + 8 is at most the count of both, and offset starts at 0 and grows by 8.",
+    "writer": 11683
   },
   {
     "place": "Sources/Fingerprint/Fingerprint.Writer.swift isBitwise unseen",
-    "digest": "3c96b31d27e70090-22b780dc1f03c49d",
+    "digest": "90f83d0ac41221bd-0d5ee84c93ea42b5",
     "claim": "safe",
     "reason": "_isPOD asks the metadata of a type that exists and answers true or false for every type. It takes no value that could be out of range.",
-    "writer": 9579
+    "writer": 11683
   },
   {
-    "place": "Sources/Fingerprint/Fingerprint.Writer.swift name unseen",
-    "digest": "76052f1f7d370a66-07c45cbf04f03a9d",
+    "place": "Sources/Fingerprint/Fingerprint.swift bytes precondition",
+    "digest": "d07e2e6498323c06-ecda73f67833eb72",
     "claim": "safe",
-    "reason": "_typeName gives the name of a type that exists, as String(reflecting:) does, for every type. It takes no value that could be out of range.",
-    "writer": 9579
-  },
-  {
-    "place": "Sources/Fingerprint/Fingerprint.swift bytes index",
-    "digest": "5d24bbfaf3ee3ffc",
-    "claim": "safe",
-    "reason": "The line above tests count <= buffer.count. count is not negative: it starts at 0 and grows by one for each byte that leaf writes, and a value's name and memory are far fewer than 2^63 bytes.",
-    "writer": 9579
+    "reason": "The line above tests count <= buffer.count. count is not negative: it starts at 0 and grows by one for each byte that leaf writes, which are a few fixed bytes, a type's name and the value's memory, far fewer than 2^63.",
+    "writer": 11683
   },
   {
     "place": "Sources/Fingerprint/Fingerprint.Writer.Block.swift Fingerprint.Writer.Block.== condition",
@@ -85,17 +78,17 @@
   },
   {
     "place": "Sources/Fingerprint/Fingerprint.Writer.Memo.swift contains index",
-    "digest": "d83b83efd17951e8-ed3c897fd33527af",
+    "digest": "cebd9a8c9b862aa2-52237382a8b6a212",
     "claim": "safe",
-    "reason": "slot(_:) ends in & 63, so it is 0 to 63, and slots is an InlineArray of 64.",
-    "writer": 9579
+    "reason": "slot(_:) ends in & 63, so it gives 0 to 63 for every key, and slots is an InlineArray of 64.",
+    "writer": 11683
   },
   {
     "place": "Sources/Fingerprint/Fingerprint.Writer.Memo.swift insert index",
-    "digest": "e06ce5e10497fd83-ed3c897fd33527af",
+    "digest": "2b57e5638db7bc6b-52237382a8b6a212",
     "claim": "safe",
-    "reason": "slot(_:) ends in & 63, so it is 0 to 63, and slots is an InlineArray of 64.",
-    "writer": 9579
+    "reason": "slot(_:) ends in & 63, so it gives 0 to 63 for every key, and slots is an InlineArray of 64.",
+    "writer": 11683
   },
   {
     "place": "Sources/Fingerprint/Fingerprint.Writer.swift Fingerprint.Writer.isBare result",
