@@ -59,10 +59,10 @@ import Testing
         }
 
         static func same(_ first: some Any, _ second: some Any) -> Bool {
-            guard let bytes = Fingerprint.bytes(of: first) else { return false }
+            guard let bytes = Fingerprint.octets(of: first) else { return false }
             var pieces: [UInt8] = []
             let whole = Fingerprint.bytes(of: first) { piece in piece.withUnsafeBytes { unsafe pieces.append(contentsOf: $0) } }
-            return whole && pieces == bytes && bytes == Fingerprint.bytes(of: second)
+            return whole && pieces == bytes && bytes == Fingerprint.octets(of: second)
         }
 
         @Test
@@ -109,8 +109,8 @@ import Testing
 
         @Test
         func `an optional array is written wherever the one without a value stands`() {
-            #expect(Fingerprint.bytes(of: [[1], nil]) != nil)
-            #expect(Fingerprint.bytes(of: [nil, [1]]) != nil)
+            #expect(Fingerprint.octets(of: [[1], nil]) != nil)
+            #expect(Fingerprint.octets(of: [nil, [1]]) != nil)
         }
 
         @Test
@@ -119,19 +119,19 @@ import Testing
             func memory<Value>(_ type: Value.Type, _ bytes: [UInt8]) -> [UInt8] {
                 Kinds.new(type) + [0] + Kinds.number(bytes.count) + bytes
             }
-            #expect(Fingerprint.bytes(of: Holding(value: true)) == memory(Holding<Bool>.self, [1]))
-            #expect(Fingerprint.bytes(of: Holding(value: Holding(value: true))) == memory(Holding<Holding<Bool>>.self, [1]))
-            #expect(Fingerprint.bytes(of: Bool?.some(true)) == memory(Bool?.self, [1]))
-            #expect(Fingerprint.bytes(of: Bool?.none) == memory(Bool?.self, [2]))
-            #expect(Fingerprint.bytes(of: Int128(1)) == memory(Int128.self, [1] + [UInt8](repeating: 0, count: 15)))
+            #expect(Fingerprint.octets(of: Holding(value: true)) == memory(Holding<Bool>.self, [1]))
+            #expect(Fingerprint.octets(of: Holding(value: Holding(value: true))) == memory(Holding<Holding<Bool>>.self, [1]))
+            #expect(Fingerprint.octets(of: Bool?.some(true)) == memory(Bool?.self, [1]))
+            #expect(Fingerprint.octets(of: Bool?.none) == memory(Bool?.self, [2]))
+            #expect(Fingerprint.octets(of: Int128(1)) == memory(Int128.self, [1] + [UInt8](repeating: 0, count: 15)))
         }
 
         @Test
         func `an optional without a value does not decide how one with a value is written`() {
-            #expect(Fingerprint.bytes(of: Sealed?.none) != nil)
+            #expect(Fingerprint.octets(of: Sealed?.none) != nil)
             #expect(Self.same(Sealed?.some(Sealed(flag: Flag(stored: true))), Sealed?.some(Sealed(flag: Flag(stored: false)))))
             typealias Kinds = `Fingerprint.Writer.Kind Tests`
-            #expect(Fingerprint.bytes(of: Flag?.none) == Kinds.new(Flag?.self) + [3] + Kinds.number(0))
+            #expect(Fingerprint.octets(of: Flag?.none) == Kinds.new(Flag?.self) + [3] + Kinds.number(0))
             #expect(Self.same(Flag??.some(Flag(stored: true)), Flag??.some(Flag(stored: false))))
             #expect(Self.same(Holding(value: Flag??.some(nil)), Holding(value: Flag??.some(nil))))
         }

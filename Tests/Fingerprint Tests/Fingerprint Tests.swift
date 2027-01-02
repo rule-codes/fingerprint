@@ -1,3 +1,4 @@
+import Byte
 import Testing
 
 @testable import Fingerprint
@@ -177,8 +178,8 @@ extension `Fingerprint Tests`.Test.Unit {
 
     @Test
     func `Equal values give equal bytes`() {
-        let first = Fingerprint.bytes(of: Self.named(.group([.circle(1), .empty], "g")))
-        let second = Fingerprint.bytes(of: Self.named(.group([.circle(1), .empty], "g")))
+        let first = Fingerprint.octets(of: Self.named(.group([.circle(1), .empty], "g")))
+        let second = Fingerprint.octets(of: Self.named(.group([.circle(1), .empty], "g")))
         #expect(first != nil)
         #expect(first == second)
     }
@@ -194,14 +195,14 @@ extension `Fingerprint Tests`.Test.Unit {
         tagged.tags.insert("d")
         var weighed = base
         weighed.weights["two"] = 3
-        let all = [base, moved, renamed, tagged, weighed].map { Fingerprint.bytes(of: $0) }
+        let all = [base, moved, renamed, tagged, weighed].map { Fingerprint.octets(of: $0) }
         #expect(Set(all.compactMap { $0 }).count == all.count)
     }
 
     @Test
     func `Cases are told apart with and without a payload`() {
         let cases: [Shape?] = [nil, .nothing, .empty, .circle(2), .square(2), .group([], ""), .group([.empty], "")]
-        let bytes = cases.map { Fingerprint.bytes(of: $0) }
+        let bytes = cases.map { Fingerprint.octets(of: $0) }
         #expect(Set(bytes.compactMap { $0 }).count == cases.count)
     }
 
@@ -209,15 +210,15 @@ extension `Fingerprint Tests`.Test.Unit {
     func `Members of a set or dictionary are written in their own order, not the hashing's`() {
         let forward = Dictionary(uniqueKeysWithValues: (0..<64).map { ("key \($0)", $0) })
         let backward = Dictionary(uniqueKeysWithValues: (0..<64).reversed().map { ("key \($0)", $0) })
-        #expect(Fingerprint.bytes(of: forward) == Fingerprint.bytes(of: backward))
+        #expect(Fingerprint.octets(of: forward) == Fingerprint.octets(of: backward))
         let up = Set((0..<64).map { "member \($0)" })
         let down = Set((0..<64).reversed().map { "member \($0)" })
-        #expect(Fingerprint.bytes(of: up) == Fingerprint.bytes(of: down))
+        #expect(Fingerprint.octets(of: up) == Fingerprint.octets(of: down))
     }
 
     @Test
     func `The bytes are those of another process`() {
-        let bytes = Fingerprint.bytes(of: (Set(["b", "a"]), [UInt16(1), 2]))
+        let bytes = Fingerprint.octets(of: (Set(["b", "a"]), [UInt16(1), 2]))
         let expected: [UInt8] = [
             1, 52, 0, 0, 0, 0, 0, 0, 0, 40, 83, 119, 105, 102, 116, 46, 83, 101, 116, 60, 83, 119, 105, 102, 116, 46,
             83, 116, 114, 105, 110, 103, 62, 44, 32, 83, 119, 105, 102, 116, 46, 65, 114, 114, 97, 121, 60, 83, 119,
@@ -234,14 +235,14 @@ extension `Fingerprint Tests`.Test.Unit {
 
     @Test
     func `Values of different types holding the same fields differ`() {
-        #expect(Fingerprint.bytes(of: Marked(mark: Dot(size: 1))) != Fingerprint.bytes(of: Marked(mark: Dash(size: 1))))
-        #expect(Fingerprint.bytes(of: Marked(mark: Dot(size: 1))) == Fingerprint.bytes(of: Marked(mark: Dot(size: 1))))
+        #expect(Fingerprint.octets(of: Marked(mark: Dot(size: 1))) != Fingerprint.octets(of: Marked(mark: Dash(size: 1))))
+        #expect(Fingerprint.octets(of: Marked(mark: Dot(size: 1))) == Fingerprint.octets(of: Marked(mark: Dot(size: 1))))
     }
 
     @Test
     func `A function or a mirror of its own gives nil`() {
-        #expect(Fingerprint.bytes(of: Holding(action: {})) == nil)
-        #expect(Fingerprint.bytes(of: Hidden(secret: "one")) == nil)
+        #expect(Fingerprint.octets(of: Holding(action: {})) == nil)
+        #expect(Fingerprint.octets(of: Hidden(secret: "one")) == nil)
     }
 
     @Test
@@ -250,10 +251,10 @@ extension `Fingerprint Tests`.Test.Unit {
         let second = Node(2)
         first.next = second
         second.next = first
-        let bytes = Fingerprint.bytes(of: first)
+        let bytes = Fingerprint.octets(of: first)
         #expect(bytes != nil)
         second.value = 3
-        #expect(Fingerprint.bytes(of: first) != bytes)
+        #expect(Fingerprint.octets(of: first) != bytes)
         first.next = nil
         second.next = nil
     }
@@ -262,16 +263,16 @@ extension `Fingerprint Tests`.Test.Unit {
     func `An array met again is written once, and pieces handed on are the bytes`() throws {
         let shared = (0..<1000).map { Point(x: Double($0), y: 1) }
         let copy = shared.map { $0 }
-        let once = try #require(Fingerprint.bytes(of: Pair(first: shared, second: shared)))
+        let once = try #require(Fingerprint.octets(of: Pair(first: shared, second: shared)))
         #expect(once.count < 17_000)
-        #expect(Fingerprint.bytes(of: Pair(first: shared, second: copy)) == once)
+        #expect(Fingerprint.octets(of: Pair(first: shared, second: copy)) == once)
         for value in [Self.named(.group([.circle(1), .empty], "g")), Self.named(.group(Array(repeating: .circle(1), count: 40), "g"))] {
             var pieces: [UInt8] = []
             let whole = Fingerprint.bytes(of: value) { piece in
                 piece.withUnsafeBytes { unsafe pieces.append(contentsOf: $0) }
             }
             #expect(whole)
-            #expect(pieces == Fingerprint.bytes(of: value))
+            #expect(pieces == Fingerprint.octets(of: value))
         }
         var pieces: [UInt8] = []
         #expect(Fingerprint.bytes(of: Pair(first: shared, second: copy)) { piece in piece.withUnsafeBytes { unsafe pieces.append(contentsOf: $0) } })
@@ -281,8 +282,8 @@ extension `Fingerprint Tests`.Test.Unit {
 
     @Test
     func `A canonical type is written as the value it gives for itself`() {
-        #expect(Fingerprint.bytes(of: Cached(name: "a", hash: 1)) == Fingerprint.bytes(of: Cached(name: "a", hash: 2)))
-        #expect(Fingerprint.bytes(of: Cached(name: "a", hash: 1)) != Fingerprint.bytes(of: Cached(name: "b", hash: 1)))
+        #expect(Fingerprint.octets(of: Cached(name: "a", hash: 1)) == Fingerprint.octets(of: Cached(name: "a", hash: 2)))
+        #expect(Fingerprint.octets(of: Cached(name: "a", hash: 1)) != Fingerprint.octets(of: Cached(name: "b", hash: 1)))
         #expect(Mirror(reflecting: Cached(name: "a", hash: 1)).children.map(\.label) == ["name", "hash"])
     }
 
@@ -295,26 +296,26 @@ extension `Fingerprint Tests`.Test.Unit {
         #expect(!structure.plain(Choice.small(1)))
         #expect(!structure.plain(Double?.some(1)))
         let choices: [Choice] = [.small(1), .large(2, 3), .none]
-        #expect(Fingerprint.bytes(of: choices) == Fingerprint.bytes(of: [Choice.small(1), .large(2, 3), .none]))
-        #expect(Fingerprint.bytes(of: [Choice.none]) != Fingerprint.bytes(of: [Choice.small(0)]))
+        #expect(Fingerprint.octets(of: choices) == Fingerprint.octets(of: [Choice.small(1), .large(2, 3), .none]))
+        #expect(Fingerprint.octets(of: [Choice.none]) != Fingerprint.octets(of: [Choice.small(0)]))
     }
 
     @Test
     func `A case without a payload is told apart however it describes itself`() {
-        #expect(Fingerprint.bytes(of: Mode.first) != Fingerprint.bytes(of: Mode.second))
-        #expect(Fingerprint.bytes(of: Wrapped.value(.first)) != Fingerprint.bytes(of: Wrapped.value(.second)))
-        #expect(Fingerprint.bytes(of: Wrapped.nothing) != nil)
-        #expect(Fingerprint.bytes(of: Wrapped.nothing) != Fingerprint.bytes(of: Wrapped.other(0)))
+        #expect(Fingerprint.octets(of: Mode.first) != Fingerprint.octets(of: Mode.second))
+        #expect(Fingerprint.octets(of: Wrapped.value(.first)) != Fingerprint.octets(of: Wrapped.value(.second)))
+        #expect(Fingerprint.octets(of: Wrapped.nothing) != nil)
+        #expect(Fingerprint.octets(of: Wrapped.nothing) != Fingerprint.octets(of: Wrapped.other(0)))
     }
 
     @Test
     func `A written type is written as it writes itself`() {
         let points = (0..<100).map { Point(x: Double($0), y: 2) }
-        #expect(Fingerprint.bytes(of: Stroke.line(points, 1)) == Fingerprint.bytes(of: Stroke.line(points.map { $0 }, 1)))
-        #expect(Fingerprint.bytes(of: Stroke.line(points, 1)) != Fingerprint.bytes(of: Stroke.line(points, 2)))
-        #expect(Fingerprint.bytes(of: Stroke.line(points, 1)) != Fingerprint.bytes(of: Stroke.none))
-        #expect(Fingerprint.bytes(of: [Stroke.line(points, 1), .line(points, 1)]) == Fingerprint.bytes(of: [Stroke.line(points, 1), .line(points.map { $0 }, 1)]))
-        #expect(Fingerprint.bytes(of: [Stroke.line(points, 1), .line(points, 1)])!.count < Fingerprint.bytes(of: [Stroke.line(points, 1), .line(points.map { Point(x: $0.x, y: 3) }, 1)])!.count)
+        #expect(Fingerprint.octets(of: Stroke.line(points, 1)) == Fingerprint.octets(of: Stroke.line(points.map { $0 }, 1)))
+        #expect(Fingerprint.octets(of: Stroke.line(points, 1)) != Fingerprint.octets(of: Stroke.line(points, 2)))
+        #expect(Fingerprint.octets(of: Stroke.line(points, 1)) != Fingerprint.octets(of: Stroke.none))
+        #expect(Fingerprint.octets(of: [Stroke.line(points, 1), .line(points, 1)]) == Fingerprint.octets(of: [Stroke.line(points, 1), .line(points.map { $0 }, 1)]))
+        #expect(Fingerprint.octets(of: [Stroke.line(points, 1), .line(points, 1)])!.count < Fingerprint.octets(of: [Stroke.line(points, 1), .line(points.map { Point(x: $0.x, y: 3) }, 1)])!.count)
     }
 
     @Test
@@ -323,9 +324,9 @@ extension `Fingerprint Tests`.Test.Unit {
         let fresh = Self.sprites.map { $0 }
         let sharing = Picture(elements: [.sprites(shared), .sprites(shared)])
         let apart = Picture(elements: [.sprites(shared), .sprites(fresh)])
-        #expect(Fingerprint.bytes(of: sharing) != nil)
-        #expect(Fingerprint.bytes(of: sharing) == Fingerprint.bytes(of: apart))
-        #expect(Fingerprint.bytes(of: [Drawn(elements: shared), Drawn(elements: shared)]) == Fingerprint.bytes(of: [Drawn(elements: shared), Drawn(elements: fresh)]))
+        #expect(Fingerprint.octets(of: sharing) != nil)
+        #expect(Fingerprint.octets(of: sharing) == Fingerprint.octets(of: apart))
+        #expect(Fingerprint.octets(of: [Drawn(elements: shared), Drawn(elements: shared)]) == Fingerprint.octets(of: [Drawn(elements: shared), Drawn(elements: fresh)]))
     }
 
     @Test
@@ -334,10 +335,10 @@ extension `Fingerprint Tests`.Test.Unit {
         let copy = Picture(elements: inner.elements.map { $0 })
         let nested = Picture(elements: [.group(inner), .group(inner)])
         let unshared = Picture(elements: [.group(inner), .group(copy)])
-        #expect(Fingerprint.bytes(of: nested) != nil)
-        #expect(Fingerprint.bytes(of: nested) == Fingerprint.bytes(of: unshared))
+        #expect(Fingerprint.octets(of: nested) != nil)
+        #expect(Fingerprint.octets(of: nested) == Fingerprint.octets(of: unshared))
         let deep = Picture(elements: Self.sprites.map { Element.sprites([$0].map { $0 }) })
-        #expect(Fingerprint.bytes(of: Picture(elements: [.group(inner), .group(deep)])) == Fingerprint.bytes(of: nested))
+        #expect(Fingerprint.octets(of: Picture(elements: [.group(inner), .group(deep)])) == Fingerprint.octets(of: nested))
     }
 
     @Test
@@ -350,15 +351,15 @@ extension `Fingerprint Tests`.Test.Unit {
             [base, base], [base, middle], [middle, base], [base, longer], [base], [base, [], base], [base, base, []],
             [], nil, [[]],
         ]
-        let bytes = values.map { Fingerprint.bytes(of: $0) }
+        let bytes = values.map { Fingerprint.octets(of: $0) }
         #expect(Set(bytes.compactMap { $0 }).count == values.count)
         let nestings: [[[Int]]] = [[[1, 2], [3]], [[1], [2, 3]], [[1, 2, 3]], [[1, 2, 3], []]]
-        #expect(Set(nestings.compactMap { Fingerprint.bytes(of: $0) }).count == nestings.count)
+        #expect(Set(nestings.compactMap { Fingerprint.octets(of: $0) }).count == nestings.count)
         let large = Array(0..<100)
         let deeper: [[[Int]]] = [[large, large], [large + large], [large, [], large], [large], [large, large.reversed()]]
-        #expect(Set(deeper.compactMap { Fingerprint.bytes(of: $0) }).count == deeper.count)
+        #expect(Set(deeper.compactMap { Fingerprint.octets(of: $0) }).count == deeper.count)
         let drawn = [Drawn(elements: Self.sprites), Drawn(elements: Self.sprites.dropLast() + [Sprite(x: 0, y: 0, radius: 3)])]
-        #expect(Fingerprint.bytes(of: [drawn[0], drawn[0]]) != Fingerprint.bytes(of: drawn))
+        #expect(Fingerprint.octets(of: [drawn[0], drawn[0]]) != Fingerprint.octets(of: drawn))
     }
 
     @Test
@@ -398,7 +399,7 @@ extension `Fingerprint Tests`.Test.Unit {
     static func written<Value>(_ value: Value) -> [UInt8] {
         let writer = Fingerprint.Writer()
         #expect(writer.write(value))
-        return writer.bytes
+        return writer.bytes.map(\.bitPattern)
     }
 
     static func handed<Value>(_ value: Value) -> [UInt8] {
@@ -412,11 +413,11 @@ extension `Fingerprint Tests`.Test.Unit {
 
     @Test
     func `Numbers, truth values and one-byte values give the bytes a writer gives`() {
-        #expect(Fingerprint.bytes(of: 5) == Self.written(5))
-        #expect(Fingerprint.bytes(of: UInt8(7)) == Self.written(UInt8(7)))
-        #expect(Fingerprint.bytes(of: -2.5) == Self.written(-2.5))
-        #expect(Fingerprint.bytes(of: true) == Self.written(true))
-        #expect(Fingerprint.bytes(of: Toggle.off) == Self.written(Toggle.off))
+        #expect(Fingerprint.octets(of: 5) == Self.written(5))
+        #expect(Fingerprint.octets(of: UInt8(7)) == Self.written(UInt8(7)))
+        #expect(Fingerprint.octets(of: -2.5) == Self.written(-2.5))
+        #expect(Fingerprint.octets(of: true) == Self.written(true))
+        #expect(Fingerprint.octets(of: Toggle.off) == Self.written(Toggle.off))
         #expect(Self.handed(5) == Self.written(5))
         #expect(Self.handed(Toggle.on) == Self.written(Toggle.on))
     }

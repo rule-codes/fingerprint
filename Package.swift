@@ -15,18 +15,23 @@ let package = Package(
         .library(name: "Fingerprint", targets: ["Fingerprint"]),
         .library(name: "Fingerprint Test Support", targets: ["Fingerprint Test Support"]),
     ],
-    dependencies: [],
+    dependencies: [
+        .package(url: "https://github.com/rule-codes/byte", branch: "main")
+    ],
     targets: [
         .target(
             name: "Fingerprint",
-            dependencies: [],
+            dependencies: [
+                .product(name: "Byte", package: "byte")
+            ],
             path: "Sources/Fingerprint"
         ),
 
         .target(
             name: "Fingerprint Test Support",
             dependencies: [
-                .target(name: "Fingerprint")
+                .target(name: "Fingerprint"),
+                .product(name: "Byte Test Support", package: "byte"),
             ],
             path: "Tests/Support"
         ),
@@ -35,6 +40,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Fingerprint"),
                 .target(name: "Fingerprint Test Support"),
+                .product(name: "Byte", package: "byte"),
             ],
             path: "Tests/Fingerprint Tests"
         ),

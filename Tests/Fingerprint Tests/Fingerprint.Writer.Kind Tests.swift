@@ -88,23 +88,23 @@ import Testing
     extension `Fingerprint.Writer.Kind Tests` {
         @Test
         func `an optional says whether it holds a value, then the value`() {
-            #expect(Fingerprint.bytes(of: Int?.some(5)) == Self.new(Int?.self) + [3] + Self.number(1) + Self.new(Int.self) + Self.memory(5))
-            #expect(Fingerprint.bytes(of: Int?.none) == Self.new(Int?.self) + [3] + Self.number(0))
+            #expect(Fingerprint.octets(of: Int?.some(5)) == Self.new(Int?.self) + [3] + Self.number(1) + Self.new(Int.self) + Self.memory(5))
+            #expect(Fingerprint.octets(of: Int?.none) == Self.new(Int?.self) + [3] + Self.number(0))
         }
 
         @Test
         func `a case is written by its label and payload, its raw value, or its name`() {
             let circle = Self.new(Shape.self) + [4] + Self.number(3) + Self.text("circle") + Self.new(Double.self) + Self.doubles(1.5)
-            #expect(Fingerprint.bytes(of: Shape.circle(1.5)) == circle)
-            #expect(Fingerprint.bytes(of: Shape.empty) == Self.new(Shape.self) + [4] + Self.number(2) + Self.text("empty"))
+            #expect(Fingerprint.octets(of: Shape.circle(1.5)) == circle)
+            #expect(Fingerprint.octets(of: Shape.empty) == Self.new(Shape.self) + [4] + Self.number(2) + Self.text("empty"))
             typealias Many = `Fingerprint.Writer Tests`.Test.Unit.Many
-            #expect(Fingerprint.bytes(of: Many.c256) == Self.new(Many.self) + [4] + Self.number(1) + Self.new(Int.self) + Self.memory(256))
+            #expect(Fingerprint.octets(of: Many.c256) == Self.new(Many.self) + [4] + Self.number(1) + Self.new(Int.self) + Self.memory(256))
         }
 
         @Test
         func `fields follow their number, and a type met again is written as its order`() {
             let point = Point(x: 1, y: 2)
-            let bytes = Fingerprint.bytes(of: Named(name: "n", point: point, segment: Segment(start: point, end: point)))
+            let bytes = Fingerprint.octets(of: Named(name: "n", point: point, segment: Segment(start: point, end: point)))
             var expected = Self.new(Named.self) + [8] + Self.number(3)
             expected += Self.new(String.self) + [1] + Self.text("n")
             expected += Self.new(Point.self) + Self.doubles(1, 2)
@@ -115,7 +115,7 @@ import Testing
         @Test
         func `a value of a type met before is written with the order of that type`() {
             let one = Shape.circle(1)
-            let bytes = Fingerprint.bytes(of: (one, one))
+            let bytes = Fingerprint.octets(of: (one, one))
             var expected = Self.new((Shape, Shape).self) + [8] + Self.number(2)
             expected += Self.new(Shape.self) + [4] + Self.number(3) + Self.text("circle") + Self.new(Double.self) + Self.doubles(1)
             expected += Self.seen(1) + [4] + Self.number(3) + Self.text("circle") + Self.seen(2) + Self.doubles(1)
@@ -129,7 +129,7 @@ import Testing
             defer { node.next = nil }
             var expected = Self.new(Node.self) + [6] + Self.number(2) + Self.new(Int.self) + Self.memory(1)
             expected += Self.new(Node?.self) + [3] + Self.number(1) + Self.seen(0) + [7] + Self.number(1)
-            #expect(Fingerprint.bytes(of: node) == expected)
+            #expect(Fingerprint.octets(of: node) == expected)
         }
 
         @Test
@@ -139,28 +139,28 @@ import Testing
             var expected = Self.new(Two.self) + [8] + Self.number(2)
             expected += Self.new(Node.self) + field + Self.new(Int.self) + Self.memory(1) + Self.new(Node?.self) + [3] + Self.number(0)
             expected += Self.seen(1) + field + Self.seen(2) + Self.memory(1) + Self.seen(3) + [3] + Self.number(0)
-            #expect(Fingerprint.bytes(of: Two(first: node, second: node)) == expected)
+            #expect(Fingerprint.octets(of: Two(first: node, second: node)) == expected)
         }
 
         @Test
         func `a written and a canonical value name their type first`() {
-            #expect(Fingerprint.bytes(of: Tagged()) == Self.new(Tagged.self) + [10] + Self.number(9))
-            #expect(Fingerprint.bytes(of: Alias(name: "a")) == Self.new(Alias.self) + Self.new(String.self) + [1] + Self.text("a"))
+            #expect(Fingerprint.octets(of: Tagged()) == Self.new(Tagged.self) + [10] + Self.number(9))
+            #expect(Fingerprint.octets(of: Alias(name: "a")) == Self.new(Alias.self) + Self.new(String.self) + [1] + Self.text("a"))
         }
 
         @Test
         func `a small array stands in place and a large one is a block, met again by its number`() {
-            #expect(Fingerprint.bytes(of: Shared(array: [1])) == Self.new(Shared.self) + [10, 11] + Self.number(1))
+            #expect(Fingerprint.octets(of: Shared(array: [1])) == Self.new(Shared.self) + [10, 11] + Self.number(1))
             let large = Shared(array: Array(0..<64))
             var expected = Self.new((Shared, Shared).self) + [8] + Self.number(2)
             expected += Self.new(Shared.self) + [10, 12] + Self.number(8) + Self.number(64)
             expected += Self.seen(1) + [10, 9] + Self.number(0)
-            #expect(Fingerprint.bytes(of: (large, large)) == expected)
+            #expect(Fingerprint.octets(of: (large, large)) == expected)
         }
 
         @Test
         func `a mirror of a collection is a run`() {
-            #expect(Fingerprint.bytes(of: Listed()) == Self.new(Point.self) + [2] + Self.number(1) + Self.new(Int.self) + Self.memory(5))
+            #expect(Fingerprint.octets(of: Listed()) == Self.new(Point.self) + [2] + Self.number(1) + Self.new(Int.self) + Self.memory(5))
         }
     }
 #endif

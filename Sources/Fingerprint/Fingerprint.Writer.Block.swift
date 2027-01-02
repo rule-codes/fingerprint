@@ -1,7 +1,9 @@
 #if !hasFeature(Embedded)
+    internal import Byte
+
     extension Fingerprint.Writer {
         struct Block: Hashable {
-            let bytes: [UInt8]
+            let bytes: [Byte]
         }
     }
 

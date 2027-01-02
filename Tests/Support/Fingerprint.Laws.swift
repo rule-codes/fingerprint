@@ -1,3 +1,4 @@
+internal import Byte_Test_Support
 public import Fingerprint
 
 extension Fingerprint {
@@ -21,11 +22,11 @@ extension Fingerprint {
         }
 
         public static func pieces<Subject>(_ subject: Subject) -> Bool {
-            var gathered: [UInt8] = []
+            var gathered: [Byte] = []
             let whole = Fingerprint.bytes(of: subject) { piece in
                 for index in 0..<piece.byteCount {
                     // SAFETY: every offset below the piece's byte count lies in the piece.
-                    gathered.append(unsafe piece.unsafeLoad(fromByteOffset: index, as: UInt8.self))
+                    gathered.append(Byte(bitPattern: unsafe piece.unsafeLoad(fromByteOffset: index, as: UInt8.self)))
                 }
             }
             guard let bytes = Fingerprint.bytes(of: subject) else { return !whole }

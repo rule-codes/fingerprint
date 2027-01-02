@@ -1,4 +1,6 @@
 #if !hasFeature(Embedded)
+    internal import Byte
+
     extension Fingerprint.Writer {
         enum Kind: UInt8 {
             case memory = 0
@@ -18,6 +20,6 @@
     }
 
     extension Fingerprint.Writer.Kind {
-        var byte: UInt8 { self.rawValue }
+        var byte: Byte { Byte(self.rawValue) }
     }
 #endif

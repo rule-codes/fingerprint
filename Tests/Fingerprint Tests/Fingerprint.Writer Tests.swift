@@ -93,16 +93,16 @@ import Testing
 
         @Test
         func `a value whose state cannot be read whole gives nil, however deep it lies`() {
-            #expect(Fingerprint.bytes(of: Labelled.second) == nil)
-            #expect(Fingerprint.bytes(of: Nothing()) == nil)
-            #expect(Fingerprint.bytes(of: Holder()) == nil)
-            #expect(Fingerprint.bytes(of: Loose()) == nil)
-            #expect(Fingerprint.bytes(of: Vacant()) == nil)
-            #expect(Fingerprint.bytes(of: [Key(id: 1)] as Set) == nil)
-            #expect(Fingerprint.bytes(of: [{}]) == nil)
-            #expect(Fingerprint.bytes(of: Array(repeating: {}, count: 64)) == nil)
-            #expect(Fingerprint.bytes(of: Sharing(array: [1])) == nil)
-            #expect(Fingerprint.bytes(of: Sharing(array: Array(0..<64))) == nil)
+            #expect(Fingerprint.octets(of: Labelled.second) == nil)
+            #expect(Fingerprint.octets(of: Nothing()) == nil)
+            #expect(Fingerprint.octets(of: Holder()) == nil)
+            #expect(Fingerprint.octets(of: Loose()) == nil)
+            #expect(Fingerprint.octets(of: Vacant()) == nil)
+            #expect(Fingerprint.octets(of: [Key(id: 1)] as Set) == nil)
+            #expect(Fingerprint.octets(of: [{}]) == nil)
+            #expect(Fingerprint.octets(of: Array(repeating: {}, count: 64)) == nil)
+            #expect(Fingerprint.octets(of: Sharing(array: [1])) == nil)
+            #expect(Fingerprint.octets(of: Sharing(array: Array(0..<64))) == nil)
         }
 
         @Test
@@ -111,20 +111,20 @@ import Testing
             for position in first.indices {
                 var second = first
                 second[position] = 1
-                #expect(Fingerprint.bytes(of: [first, second]) != Fingerprint.bytes(of: [first, first]))
+                #expect(Fingerprint.octets(of: [first, second]) != Fingerprint.octets(of: [first, first]))
             }
         }
 
         @Test
         func `an integer that keeps its digits in a reference is not written as memory`() {
-            #expect(Fingerprint.bytes(of: Boxed(5)) != nil)
-            #expect(Fingerprint.bytes(of: Boxed(5)) == Fingerprint.bytes(of: Boxed(5)))
-            #expect(Fingerprint.bytes(of: Boxed(5)) != Fingerprint.bytes(of: Boxed(6)))
+            #expect(Fingerprint.octets(of: Boxed(5)) != nil)
+            #expect(Fingerprint.octets(of: Boxed(5)) == Fingerprint.octets(of: Boxed(5)))
+            #expect(Fingerprint.octets(of: Boxed(5)) != Fingerprint.octets(of: Boxed(6)))
         }
 
         @Test
         func `memory that a mirror describes as another type is not written as memory`() {
-            #expect(Fingerprint.bytes(of: Posing(first: 1)) == Fingerprint.bytes(of: Posing(first: 2)))
+            #expect(Fingerprint.octets(of: Posing(first: 1)) == Fingerprint.octets(of: Posing(first: 2)))
         }
 
         @Test
@@ -133,7 +133,7 @@ import Testing
             let many = Self.pieces(of: Long(count: 10_000))
             #expect(many.count > 1)
             #expect(many.dropLast().allSatisfy { $0.count >= 1 << 16 })
-            #expect(Array(many.joined()) == Fingerprint.bytes(of: Long(count: 10_000)))
+            #expect(Array(many.joined()) == Fingerprint.octets(of: Long(count: 10_000)))
         }
 
         @Test
@@ -147,7 +147,7 @@ import Testing
                     owner.items = []
                     owner.deeper = nil
                 }
-                return Fingerprint.bytes(of: owner)
+                return Fingerprint.octets(of: owner)
             }
             #expect(bytes(copied: false) != nil)
             #expect(bytes(copied: false) == bytes(copied: true))
@@ -156,19 +156,19 @@ import Testing
         @Test
         func `a contiguous array and a slice are written as the array of their elements`() {
             let array = [1, 2, 3]
-            #expect(Fingerprint.bytes(of: ContiguousArray(array)) != nil)
-            #expect(Fingerprint.bytes(of: ContiguousArray(array)) == Fingerprint.bytes(of: ContiguousArray(array)))
-            #expect(Fingerprint.bytes(of: array[1...]) != nil)
-            #expect(Fingerprint.bytes(of: array[1...]) == Fingerprint.bytes(of: [0, 2, 3][1...]))
-            #expect(Fingerprint.bytes(of: array[1...]) != Fingerprint.bytes(of: array[...1]))
+            #expect(Fingerprint.octets(of: ContiguousArray(array)) != nil)
+            #expect(Fingerprint.octets(of: ContiguousArray(array)) == Fingerprint.octets(of: ContiguousArray(array)))
+            #expect(Fingerprint.octets(of: array[1...]) != nil)
+            #expect(Fingerprint.octets(of: array[1...]) == Fingerprint.octets(of: [0, 2, 3][1...]))
+            #expect(Fingerprint.octets(of: array[1...]) != Fingerprint.octets(of: array[...1]))
         }
 
         @Test
         func `a case of more than one byte is written as its raw value`() {
             #expect(MemoryLayout<Many>.size > 1)
-            #expect(Fingerprint.bytes(of: Many.c0) != nil)
-            #expect(Fingerprint.bytes(of: Many.c0) != Fingerprint.bytes(of: Many.c256))
-            #expect(Fingerprint.bytes(of: Many.c256) == Fingerprint.bytes(of: Many(rawValue: 256) ?? .c0))
+            #expect(Fingerprint.octets(of: Many.c0) != nil)
+            #expect(Fingerprint.octets(of: Many.c0) != Fingerprint.octets(of: Many.c256))
+            #expect(Fingerprint.octets(of: Many.c256) == Fingerprint.octets(of: Many(rawValue: 256) ?? .c0))
         }
     }
 #endif

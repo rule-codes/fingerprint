@@ -1,7 +1,9 @@
 #if !hasFeature(Embedded)
+    internal import Byte
+
     extension Fingerprint {
         public final class Writer {
-            var bytes: [UInt8] = []
+            var bytes: [Byte] = []
             let sink: ((borrowing Swift.RawSpan) -> Void)?
             var types: [ObjectIdentifier: Int] = [:]
             var plans: [ObjectIdentifier: Known]
@@ -26,14 +28,18 @@
     }
 
     extension Fingerprint.Writer {
+        func append(_ raw: UnsafeRawBufferPointer) {
+            unsafe raw.withMemoryRebound(to: Byte.self) { unsafe bytes.append(contentsOf: $0) }
+        }
+
         func flush() {
             guard let sink, !bytes.isEmpty else { return }
-            sink(bytes.span.bytes)
+            unsafe sink(bytes.span.bytes)
             bytes.removeAll(keepingCapacity: true)
         }
 
         public func number(_ value: UInt64) {
-            withUnsafeBytes(of: value.littleEndian) { unsafe bytes.append(contentsOf: $0) }
+            withUnsafeBytes(of: value.littleEndian) { unsafe append($0) }
         }
 
         func number(_ value: Int) {
@@ -45,26 +51,26 @@
         }
 
         func text(_ text: String) {
-            let utf8 = text.utf8
-            number(utf8.count)
-            bytes.append(contentsOf: utf8)
+            var text = text
+            number(text.utf8.count)
+            text.withUTF8 { unsafe append(UnsafeRawBufferPointer($0)) }
         }
 
         func type(_ type: Any.Type) {
             let identifier = ObjectIdentifier(type)
             if let seen = types[identifier] {
-                bytes.append(0)
+                bytes.append(Byte(0))
                 number(seen)
             } else {
                 types[identifier] = types.count
-                bytes.append(1)
+                bytes.append(Byte(1))
                 text(Self.name(of: type))
             }
         }
 
         func memory<Value>(_ value: Value) {
             number(MemoryLayout<Value>.size)
-            withUnsafeBytes(of: value) { unsafe bytes.append(contentsOf: $0) }
+            withUnsafeBytes(of: value) { unsafe append($0) }
             if bytes.count >= 1 << 16 { flush() }
         }
 
@@ -109,7 +115,7 @@
         func type<Value>(of value: Value) {
             let identifier = ObjectIdentifier(Value.self)
             if let order = plans[identifier]?.order {
-                bytes.append(0)
+                bytes.append(Byte(0))
                 number(order)
                 return
             }
@@ -120,7 +126,7 @@
         }
 
         public func float(_ value: Double) {
-            withUnsafeBytes(of: value.bitPattern.littleEndian) { unsafe bytes.append(contentsOf: $0) }
+            withUnsafeBytes(of: value.bitPattern.littleEndian) { unsafe append($0) }
             if bytes.count >= 1 << 16 { flush() }
         }
 
@@ -214,7 +220,7 @@
                 writer.number(elements.count)
                 if memory {
                     writer.number(MemoryLayout<Element>.stride)
-                    unsafe writer.bytes.append(contentsOf: UnsafeRawBufferPointer(elements))
+                    unsafe writer.append(UnsafeRawBufferPointer(elements))
                     return true
                 }
                 for index in elements.indices {
@@ -268,7 +274,7 @@
                 number(block.bytes.count)
                 if let sink {
                     flush()
-                    sink(block.bytes.span.bytes)
+                    unsafe sink(block.bytes.span.bytes)
                 } else {
                     bytes.append(contentsOf: block.bytes)
                 }
@@ -322,14 +328,14 @@
 
             case .dictionary, .set:
                 kind(.unordered)
-                var members: [[UInt8]] = []
+                var members: [[Byte]] = []
                 for child in mirror.children {
                     let member = apart()
                     guard member.write(any: child.value) else { return false }
                     lowest = min(lowest, member.lowest)
                     members.append(member.bytes)
                 }
-                members.sort { $0.lexicographicallyPrecedes($1) }
+                members.sort { $0.lexicographicallyPrecedes($1) { $0.bitPattern < $1.bitPattern } }
                 number(members.count)
                 for member in members {
                     number(member.count)
@@ -425,22 +431,22 @@
             return MemoryLayout<Value>.size <= 1 && isBare(value)
         }
 
-        static func leaf<Value>(_ value: Value, _ write: (UInt8) -> Void) {
+        static func leaf<Value>(_ value: Value, _ write: (Byte) -> Void) {
             func number(_ number: Int) {
                 var rest = UInt64(truncatingIfNeeded: number)
                 for _ in 0..<8 {
-                    write(UInt8(truncatingIfNeeded: rest))
+                    write(Byte(bitPattern: UInt8(truncatingIfNeeded: rest)))
                     rest >>= 8
                 }
             }
-            write(1)
+            write(Byte(1))
             let name = name(of: Value.self)
             number(name.utf8.count)
-            for byte in name.utf8 { write(byte) }
+            for byte in name.utf8 { write(Byte(bitPattern: byte)) }
             write(Kind.memory.byte)
             number(MemoryLayout<Value>.size)
             withUnsafeBytes(of: value) { bytes in
-                for unsafe byte in unsafe bytes { write(byte) }
+                for unsafe byte in unsafe bytes { write(Byte(bitPattern: byte)) }
             }
         }
     }
